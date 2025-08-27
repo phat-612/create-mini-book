@@ -3,16 +3,21 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Sổ từ vựng 2×2 + /newpage + Title</title>
+<title>Sổ từ vựng 2×2 + /newpage + Title (cột cố định)</title>
 <style>
   :root{
     --page-w: 210mm; --page-h: 297mm;
     --outer-margin: 8mm; --gutter: 2mm;
     --font-size: 14pt; --line-height: 1.35;
     --col-gap: 8mm; --cut-line: 0.6pt; --row-pad: 0.6mm;
-    --title-scale: 1.35;            /* tỉ lệ lớn chữ cho tiêu đề */
-    --title-margin: 2mm;            /* khoảng cách trên/dưới tiêu đề */
+    --title-scale: 1.35; --title-margin: 2mm;
+
+    /* NEW: độ rộng cột cho từng mục (đơn vị ch = ký tự) */
+    --en-w: 18ch;     /* English column width */
+    --ipa-w: 16ch;    /* IPA column width */
+    --gap-in-item: 1ch; /* khoảng cách giữa 3 cột trong 1 dòng */
   }
+
   @page { size: A4 portrait; margin: 0; }
   @media print { .controls{display:none!important} body{background:#fff} }
 
@@ -23,6 +28,7 @@
   textarea{ flex:1 1 520px; min-height:150px; font:13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; border:1px solid #e5e7eb; border-radius:10px; padding:10px; resize:vertical }
   .opt{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:8px }
   .opt label{ font-size:13px } .opt input{ width:72px; padding:6px 8px }
+  .opt .wide input{ width:90px }
   button{ appearance:none; border:none; padding:10px 14px; border-radius:10px; color:#fff; background:#111827; cursor:pointer }
   button.secondary{ background:#2563eb }
   .hint{ font-size:12px; color:#555; margin-top:6px }
@@ -35,8 +41,30 @@
   .cols{ position:absolute; inset:var(--gutter); display:grid; grid-template-columns:1fr 1fr; column-gap:var(--col-gap) }
 
   .col{ position:relative; padding:2mm; box-sizing:border-box; overflow:hidden }
+
+  /* Mỗi dòng là một lưới 3 cột cố định: EN | IPA | VI (co giãn) */
   .item{ font-size:var(--font-size); line-height:var(--line-height); padding:var(--row-pad) 0; word-break:break-word }
-  .item.title{ font-size: calc(var(--font-size) * var(--title-scale)); text-align:center; font-weight:700; padding:0; margin: var(--title-margin) 0 }
+  .item.grid{
+    display:grid;
+    grid-template-columns: var(--en-w) var(--ipa-w) 1fr;
+    column-gap: var(--gap-in-item);
+    align-items: baseline;
+  }
+  .item .en, .item .ipa, .item .vi{
+    min-width:0; /* để text-overflow hoạt động trong grid cell */
+  }
+  /* cắt từ dài cho đẹp trang */
+  .item .en, .item .ipa, .item .vi{
+    overflow-wrap:anywhere;
+    hyphens:auto;
+  }
+
+  /* Tiêu đề span 3 cột và căn giữa */
+  .item.title{
+    font-size: calc(var(--font-size) * var(--title-scale));
+    text-align:center; font-weight:700; padding:0; margin: var(--title-margin) 0;
+  }
+
   .black{ color:#000 } .red{ color:#cc1b1b }
 
   .cut-v, .cut-h{ position:absolute }
@@ -53,7 +81,7 @@
 <body>
 
 <div class="controls">
-  <h2>Dữ liệu: mỗi dòng 3 cột <code>English ; IPA ; Vietnamese</code> (hoặc tab). Dòng **không có “;”** = <b>tiêu đề</b>. Viết <code>/newpage</code> để ngắt trang.</h2>
+  <h2>Dữ liệu: mỗi dòng 3 cột <code>English ; IPA ; Vietnamese</code> (hoặc tab). Dòng không có “;” = <b>tiêu đề</b>. Viết <code>/newpage</code> để ngắt trang.</h2>
   <div class="row">
 <textarea id="dataArea">/newpage
 Lesson 1
@@ -77,6 +105,10 @@ student ; /ˈstjuː.dənt/ ; học sinh / sinh viên</textarea>
     <label>Lề ngoài (mm) <input type="number" id="om" value="8"></label>
     <label>Mép cắt (mm) <input type="number" id="gut" value="2"></label>
     <label>Khoảng cột (mm) <input type="number" id="gap" value="8"></label>
+    <!-- NEW: điều chỉnh độ rộng cột EN/IPA -->
+    <label class="wide">EN width (ch) <input type="number" id="enW" value="18"></label>
+    <label class="wide">IPA width (ch) <input type="number" id="ipaW" value="16"></label>
+
     <button class="secondary" id="buildBtn">Cập nhật</button>
     <button id="printBtn">In ra PDF</button>
   </div>
@@ -116,19 +148,25 @@ function parseData(txt){
     return {type:"entry", en: cleaned[0], ipa: cleaned[1], vi: cleaned.slice(2).join(" / ")};
   }).filter(Boolean);
 }
+
 function escapeHTML(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
 
 function makeItem(d){
-  const el = document.createElement("div");
-  el.className = "item" + (d.type==="title" ? " title" : "");
   if(d.type==="title"){
+    const el = document.createElement("div");
+    el.className = "item title";
     el.innerHTML = `<span>${escapeHTML(d.text)}</span>`;
-  }else{ // entry
-    el.innerHTML = `<span class="en">${escapeHTML(d.en)}</span>
-      &nbsp;&nbsp;<i class="ipa">${escapeHTML(d.ipa)}</i>
-      &nbsp;&nbsp;<span class="vi">${escapeHTML(d.vi)}</span>`;
+    return el;
+  }else{
+    // DÒNG CÓ 3 CỘT: EN | IPA | VI
+    const el = document.createElement("div");
+    el.className = "item grid";
+    el.innerHTML = `
+      <span class="en">${escapeHTML(d.en)}</span>
+      <i class="ipa">${escapeHTML(d.ipa)}</i>
+      <span class="vi">${escapeHTML(d.vi)}</span>`;
+    return el;
   }
-  return el;
 }
 
 /* Đổ mục vào 2 cột. Dừng khi gặp pagebreak hoặc khi hết chỗ.
@@ -180,14 +218,20 @@ function createPage(segL, segR){
   return sheet;
 }
 
-function build(){
-  // options
+function applyOptions(){
   const fs=+$("#fs").value||14, lh=+$("#lh").value||1.35, om=+$("#om").value||8, gut=+$("#gut").value||2, gap=+$("#gap").value||8;
+  const enW=+$("#enW").value||18, ipaW=+$("#ipaW").value||16;
   document.documentElement.style.setProperty("--font-size", fs+"pt");
   document.documentElement.style.setProperty("--line-height", lh);
   document.documentElement.style.setProperty("--outer-margin", om+"mm");
   document.documentElement.style.setProperty("--gutter", gut+"mm");
   document.documentElement.style.setProperty("--col-gap", gap+"mm");
+  document.documentElement.style.setProperty("--en-w", enW+"ch");
+  document.documentElement.style.setProperty("--ipa-w", ipaW+"ch");
+}
+
+function build(){
+  applyOptions();
 
   const items = parseData($("#dataArea").value);
   pages.innerHTML = "";
@@ -199,25 +243,20 @@ function build(){
   while(idx < items.length){
     // bỏ qua các pagebreak liên tiếp để không tạo trang trống
     while(idx < items.length && items[idx].type==="pagebreak") idx++;
-
     if(idx >= items.length) break;
 
     const placed = fillTwoCols(items, idx, mL, mR);
     if(placed <= 0){
-      // nếu mục đầu quá cao hoặc gặp pagebreak ngay: tránh lặp vô hạn
       if(items[idx] && items[idx].type==="pagebreak"){ idx++; continue; }
-      // ép đặt 1 mục vào trái để không kẹt (hiếm khi xảy ra)
       mL.innerHTML = ""; mR.innerHTML = "";
       mL.appendChild(makeItem(items[idx]));
       pages.appendChild(createPage(mL.innerHTML, mR.innerHTML));
       idx++;
       continue;
     }
-    // tạo trang với phần đã đặt
     pages.appendChild(createPage(mL.innerHTML, mR.innerHTML));
     idx += placed;
 
-    // nếu ngay sau đó là pagebreak, bỏ qua token và sang trang mới
     if(idx < items.length && items[idx].type==="pagebreak"){ idx++; }
   }
 }
