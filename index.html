@@ -16,7 +16,7 @@
   @page { size: A4 portrait; margin: 0; }
   @media print { .controls{display:none!important} body{background:#fff} }
 
-  body{ margin:0; background:#f3f3f5; font-family: system-ui, Segoe UI, Roboto, Arial, "Noto Sans", sans-serif; }
+  body{ margin:0; background:#f3f3f5; font-family: system-ui, Segoe UI, Roboto, Arial, "Noto Sans", sans-serif; color:#000 }
   .controls{ width:min(980px,94vw); margin:16px auto 8px; background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:12px; box-shadow:0 2px 12px rgba(0,0,0,.06) }
   .controls h2{ margin:0 0 8px; font-size:16px }
   .row{ display:flex; gap:12px; flex-wrap:wrap }
@@ -34,10 +34,35 @@
   .half + .half{ border-top: 1px dashed #bbb }
   .cols{ position:absolute; inset:var(--gutter); display:grid; grid-template-columns:1fr 1fr; column-gap:var(--col-gap) }
 
-  .col{ position:relative; padding:2mm; box-sizing:border-box; overflow:hidden }
-  .item{ font-size:var(--font-size); line-height:var(--line-height); padding:var(--row-pad) 0; word-break:break-word }
-  .item.title{ font-size: calc(var(--font-size) * var(--title-scale)); text-align:center; font-weight:700; padding:0; margin: var(--title-margin) 0 }
-  .black{ color:#000 } .red{ color:#cc1b1b }
+  .col{ position:relative; padding:2mm; box-sizing:border-box; overflow:hidden; color:#000 } /* tất cả nội dung đen */
+  .item{ font-size:var(--font-size); line-height:var(--line-height); padding:var(--row-pad) 0; word-break:break-word; color:#000 ;}
+  .item>span,i{
+    display: inline-block;
+    width: 30%;
+  }
+.item span:first-child {
+  flex: 1;
+  text-align: left;     /* tiếng Anh bên trái */
+}
+
+.item i {
+  flex: 1;
+  text-align: center;   /* IPA căn giữa */
+  font-style: italic;
+}
+
+.item span:last-child {
+  flex: 1;
+  text-align: right;    /* tiếng Việt căn phải */
+}
+  .item.title{ font-size: calc(var(--font-size) * var(--title-scale)); text-align:center; font-weight:700; padding:0; margin: var(--title-margin) 0; color:#000 }
+  .item.title>span{
+    text-align:center;
+      width:100%
+  }
+
+  /* bỏ phân màu, đảm bảo chỉ màu đen */
+  .black, .red { color:#000 }
 
   .cut-v, .cut-h{ position:absolute }
   .cut-v{ width:var(--cut-line); left:calc(50% - var(--cut-line)/2); top:var(--outer-margin); height:calc(100% - 2*var(--outer-margin));
@@ -53,7 +78,7 @@
 <body>
 
 <div class="controls">
-  <h2>Dữ liệu: mỗi dòng 3 cột <code>English ; IPA ; Vietnamese</code> (hoặc tab). Dòng **không có “;”** = <b>tiêu đề</b>. Viết <code>/newpage</code> để ngắt trang.</h2>
+  <h2>Dữ liệu: mỗi dòng 3 cột <code>English ; IPA ; Vietnamese</code> (hoặc tab). Dòng <b>không có “;”</b> = <b>tiêu đề</b>. Viết <code>/newpage</code> để ngắt trang.</h2>
   <div class="row">
 <textarea id="dataArea">/newpage
 Lesson 1
@@ -138,7 +163,7 @@ function fillTwoCols(items, startIdx, leftCol, rightCol){
   const maxH = leftCol.clientHeight;
   let i = startIdx;
 
-  // trái (đen)
+  // trái
   while(i < items.length){
     const it = items[i];
     if(it.type === "pagebreak") break;             // ngắt trang theo lệnh
@@ -147,7 +172,7 @@ function fillTwoCols(items, startIdx, leftCol, rightCol){
     if(leftCol.scrollHeight > maxH){ leftCol.removeChild(el); break; }
     i++;
   }
-  // phải (đỏ)
+  // phải
   while(i < items.length){
     const it = items[i];
     if(it.type === "pagebreak") break;
@@ -166,10 +191,10 @@ function createPage(segL, segR){
     <div class="cut-v"></div><div class="cut-h"></div><div class="staple-dot"></div>
     <div class="grid">
       <div class="half"><div class="cols">
-        <div class="col black aL"></div><div class="col red aR"></div>
+        <div class="col black aL"></div><div class="col black aR"></div>
       </div></div>
       <div class="half"><div class="cols">
-        <div class="col black bL"></div><div class="col red bR"></div>
+        <div class="col black bL"></div><div class="col black bR"></div>
       </div></div>
     </div>`;
   sheet.querySelector(".aL").innerHTML = segL;
